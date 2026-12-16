@@ -1,6 +1,11 @@
 {
   "recent_updates": [
     {
+      "type": "AGU Annual Meeting at San Francisco",
+      "title": "I presented \"What's Going on Inside GraphCast? Diagnosing GraphCast's Latent Graph Signals Behind Blurry Forecast\" at AGU 2026!",
+      "summary": "In my oral talk, I opened up GraphCast's latent graph and used spectral graph theory to trace where its forecasts lose fine-scale detail and turn blurry."
+    },
+    {
       "type": "Award",
       "date": "August 2026",
       "status": "Grand Prize",
@@ -22,17 +27,45 @@
       "type": "journal-article",
       "authors": [
         "Kim, H.",
+        "Jang, W.",
+        "Ryu, J.",
+        "Son, S.",
+        "Jeong, J.",
+        "Kim, H.",
+        "Yoon, J."
+      ],
+      "year": 2026,
+      "title": "Smoothing Despite Roughening Inside an AI Weather Model",
+      "journal": "",
+      "status": "Submitted",
+      "status_note": "Submitted",
+      "link": "",
+      "doi": "",
+      "highlight_author_indices": [
+        0
+      ]
+    },
+    {
+      "type": "journal-article",
+      "authors": [
         "Cho, G.",
+        "Kim, H.",
         "Lee, S."
       ],
       "year": 2026,
       "title": "Literature Designed in the Language of Science: Yi Sang's \"Memorandum on the Line\" and the Paradigm Shift",
       "journal": "",
-      "status": "In preparation",
-      "status_note": "In preparation",
+      "status": "Under review",
+      "status_note": "Under review",
       "link": "",
       "doi": "",
-      "highlight_author_indices": [0]
+      "highlight_author_indices": [
+        1
+      ],
+      "equal_contribution_indices": [
+        0,
+        1
+      ]
     },
     {
       "type": "journal-article",
@@ -49,11 +82,18 @@
       "year": 2026,
       "title": "Tracing Uncertainty in Deep-Learning Post-Processing of Subseasonal Forecasts",
       "journal": "",
-      "status": "In preparation",
-      "status_note": "In preparation",
+      "status": "Submitted",
+      "status_note": "Submitted",
       "link": "",
       "doi": "",
-      "highlight_author_indices": [0]
+      "highlight_author_indices": [
+        0
+      ],
+      "equal_contribution_indices": [
+        0,
+        1,
+        2
+      ]
     },
     {
       "date": "March 2026",
@@ -79,7 +119,9 @@
       "issue": "1",
       "pages": "110",
       "doi": "https://doi.org/10.1038/s41612-026-01380-1",
-      "highlight_author_indices": [0]
+      "highlight_author_indices": [
+        0
+      ]
     },
     {
       "type": "journal-article",
@@ -99,15 +141,17 @@
       "issue": "1",
       "pages": "27-39",
       "doi": "https://doi.org/10.5194/gmd-19-27-2026",
-      "highlight_author_indices": [1]
+      "highlight_author_indices": [
+        1
+      ]
     }
   ],
   "conferences": [
     {
       "authors": [
         "Kim, H.",
-        "Yoon, J.",
-        "Ryu, J."
+        "Ryu, J.",
+        "Yoon, J."
       ],
       "year": 2026,
       "month": "December",
@@ -117,8 +161,10 @@
       "presentation_type": "Oral presentation",
       "location": "San Francisco, CA, USA",
       "doi": "",
-      "highlight_author_indices": [0],
-      "status_note": "Accepted"
+      "highlight_author_indices": [
+        0
+      ],
+      "status_note": ""
     },
     {
       "authors": [
@@ -133,8 +179,10 @@
       "presentation_type": "Oral presentation",
       "location": "Gyeongju, South Korea",
       "doi": "",
-      "highlight_author_indices": [0],
-      "status_note": "Accepted"
+      "highlight_author_indices": [
+        0
+      ],
+      "status_note": ""
     },
     {
       "authors": [
@@ -153,8 +201,10 @@
       "presentation_type": "Oral presentation",
       "location": "Gyeongju, South Korea",
       "doi": "",
-      "highlight_author_indices": [0],
-      "status_note": "Accepted"
+      "highlight_author_indices": [
+        0
+      ],
+      "status_note": ""
     },
     {
       "authors": [
@@ -170,8 +220,10 @@
       "presentation_type": "Oral presentation",
       "location": "Gyeongju, South Korea",
       "doi": "",
-      "highlight_author_indices": [0],
-      "status_note": "Accepted"
+      "highlight_author_indices": [
+        0
+      ],
+      "status_note": ""
     },
     {
       "authors": [
@@ -187,8 +239,10 @@
       "presentation_type": "Poster presentation",
       "location": "Gyeongju, South Korea",
       "doi": "",
-      "highlight_author_indices": [0],
-      "status_note": "Accepted"
+      "highlight_author_indices": [
+        0
+      ],
+      "status_note": ""
     },
     {
       "authors": [
@@ -203,7 +257,9 @@
       "presentation_type": "Oral presentation",
       "location": "New Orleans, LA, USA",
       "doi": "https://doi.org/10.22541/essoar.176832527.75299944/v1",
-      "highlight_author_indices": [0],
+      "highlight_author_indices": [
+        0
+      ],
       "status_note": ""
     },
     {
@@ -222,7 +278,9 @@
       "presentation_type": "Poster presentation",
       "location": "Reading, UK",
       "doi": "",
-      "highlight_author_indices": [0],
+      "highlight_author_indices": [
+        0
+      ],
       "status_note": ""
     }
   ],
