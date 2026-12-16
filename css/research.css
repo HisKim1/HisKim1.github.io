@@ -71,6 +71,16 @@
   font-weight: 600;
 }
 
+.apa-equal {
+  margin-left: 0.1em;
+}
+
+.apa-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-tertiary);
+}
+
 .apa-filter {
   display: flex;
   flex-wrap: wrap;

@@ -129,13 +129,17 @@ function emphasizePrimaryName(text = '') {
   return text.replace(PRIMARY_NAME_PATTERN, match => `<strong><u>${match}</u></strong>`);
 }
 
-function formatAuthorList(authors = [], highlightIndices) {
+function formatAuthorList(authors = [], highlightIndices, equalContributionIndices = []) {
   if (!Array.isArray(authors) || !authors.length) return '';
 
   const useExplicitHighlight = Array.isArray(highlightIndices);
   const formattedAuthors = authors.map((author, index) => {
-    if (!useExplicitHighlight) return emphasizePrimaryName(author);
-    return highlightIndices.includes(index) ? emphasizePrimaryName(author) : author;
+    const name = !useExplicitHighlight || highlightIndices.includes(index)
+      ? emphasizePrimaryName(author)
+      : author;
+    return equalContributionIndices.includes(index)
+      ? `${name}<sup class="apa-equal" title="Equal contribution">*</sup>`
+      : name;
   });
 
   if (formattedAuthors.length === 1) return formattedAuthors[0];
@@ -183,7 +187,7 @@ function createApaList(items, renderItem, emptyMessage = 'Updates are on the way
 
 function renderPublicationAPA(entry = {}) {
   const segments = [];
-  const authors = formatAuthorList(entry.authors, entry.highlight_author_indices);
+  const authors = formatAuthorList(entry.authors, entry.highlight_author_indices, entry.equal_contribution_indices);
 
   if (authors) segments.push(authors);
   if (entry.year) segments.push(`(${entry.year}).`);
@@ -814,7 +818,9 @@ function renderResearch(data) {
 
   if (publicationsContainer) {
     const publications = sortByRecency(data.publications || []);
-    publicationsContainer.innerHTML = createApaList(publications, renderPublicationAPA);
+    const hasEqualContribution = publications.some(pub => pub.equal_contribution_indices?.length);
+    publicationsContainer.innerHTML = createApaList(publications, renderPublicationAPA)
+      + (hasEqualContribution ? '<p class="apa-note"><sup>*</sup>Equal contribution</p>' : '');
   }
 
   if (conferencesContainer) {
