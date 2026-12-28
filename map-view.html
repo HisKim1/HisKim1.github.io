@@ -17,7 +17,6 @@ body{font:15px system-ui,sans-serif}
 .point.group{height:39px;width:39px;box-shadow:0 0 0 5px #ffffff85,0 2px 7px #0006}
 .point.chosen,.point:focus-visible,.point:hover{outline:3px solid #182332;outline-offset:2px;z-index:10}
 .point.chosen{width:40px;height:40px}
-.anchor{position:absolute;height:1.4px;transform-origin:left;background:#274257a8;pointer-events:none}
 .point.stay{border:3px solid #f6c359;width:41px;height:41px}
 .point em{position:absolute;top:calc(100% + 5px);white-space:nowrap;color:#21272c;background:#fff;padding:4px 7px;box-shadow:0 2px 6px #0002;border-radius:6px;font:600 13px system-ui,sans-serif;max-width:188px;overflow:hidden;text-overflow:ellipsis}
 </style>
@@ -37,39 +36,47 @@ const icons=[
 let receiver='',started=false,map,overlay,rows=[],selected=-1
 let mode='places',limits=[],stroke,route
 function drawStops(layer,proj){
- const out=document.createDocumentFragment(),taken=[],w=canvas.clientWidth,h=canvas.clientHeight
- const ordered=rows.slice().sort((a,b)=>(b.id===selected?2:b.kind===1?1:0)-(a.id===selected?2:a.kind===1?1:0))
- for(const p of ordered){
-  const ll=new google.maps.LatLng(p.y,p.x)
-  const pos=proj.fromLatLngToDivPixel(ll),c=proj.fromLatLngToContainerPixel(ll)
-  if(c.x<0||c.y<0||c.x>w||c.y>h)continue
-  let dx=0,dy=0
-  for(let i=0;i<160;i++){
-   const r=Math.ceil(i/12)*43,a=i*Math.PI/6+Math.floor(i/12)*.27
-   const x=Math.round(r*Math.cos(a)),y=Math.round(r*Math.sin(a)),u=c.x+x,v=c.y+y
-   if(u<19||v<20||u>w-20||v>h-36||u>w-53&&v>h-135||taken.some(([j,k])=>Math.hypot(u-j,v-k)<42))continue
-   dx=x;dy=y;break
-  }
-  taken.push([c.x+dx,c.y+dy])
-  if(dx||dy){
-    const l=document.createElement('span')
-    l.className='anchor'
-    l.style.cssText='left:'+pos.x+'px;top:'+pos.y+'px;width:'+Math.hypot(dx,dy)+'px;transform:rotate('+Math.atan2(dy,dx)+'rad)'
-    out.prepend(l)
-  }
+ const out=document.createDocumentFragment(),w=canvas.clientWidth,h=canvas.clientHeight
+ const groups=[],all=rows.map(p=>{
+   const ll=new google.maps.LatLng(p.y,p.x)
+   const pos=proj.fromLatLngToDivPixel(ll),c=proj.fromLatLngToContainerPixel(ll)
+   return {p,x:pos.x,y:pos.y,u:c.x,v:c.y}
+ })
+ const active=all.find(a=>a.p.id===selected)
+ for(const a of all){
+   if(a.u<0||a.v<0||a.u>w||a.v>h)continue
+   if(active&&a!==active&&Math.hypot(a.x-active.x,a.y-active.y)<49)continue
+   const g=groups.find(b=>Math.hypot(a.x-b.x,a.y-b.y)<42)
+   if(!g)groups.push({...a,items:[a.p]})
+   else g.items.push(a.p)
+ }
+ for(const g of groups){
+  const {x,y,items}=g
+  const meal=items.find(t=>t.kind===1),p=meal||items[0]
+  const exact=items.every(t=>t.x===p.x&&t.y===p.y)
+  const cluster=items.length>1&&!exact
   const b=document.createElement('button'),stay=mode==='hotel',chosen=p.id===selected
   b.type='button'
-  b.className='point'+(stay?' stay':'')+(chosen?' chosen':'')
-  b.style.cssText='left:'+(pos.x+dx)+'px;top:'+(pos.y+dy)+'px;--color:'+(p.kind===1?palette[1]:stroke)
-  b.textContent=String(p.badge||p.id+1).slice(0,3)
-  b.title=b.textContent+' · '+p.n
+  b.className='point'+(stay?' stay':'')+(chosen?' chosen':'')+(cluster?' group':'')
+  b.style.cssText='left:'+x+'px;top:'+y+'px;--color:'+(meal?palette[1]:cluster?'#27394a':stroke)
+  const tags=items.map(t=>String(t.badge||t.id+1).slice(0,3))
+  const label=tags.join('·')
+  b.textContent=cluster?(meal?'★':'')+items.length+'곳':label
+  if(cluster||label.length>2)b.style.fontSize='12px'
+  if(!cluster&&label.length>2){b.style.width='auto';b.style.minWidth='36px';b.style.padding='0 5px';b.style.borderRadius='18px'}
+  b.title=cluster?items.length+'곳 확대 · '+items.map(t=>t.n).join(', '):label+' · '+p.n
   b.setAttribute('aria-label',b.title)
   if(stay||chosen){
     const tag=document.createElement('em')
     tag.textContent=p.n
     b.append(tag)
   }
-  b.onclick=()=>send('pick',{id:p.id})
+  b.onclick=()=>{
+    if(cluster){
+      if(map.getZoom()>=19){send('pick',{id:p.id});return}
+      frame(items,Math.min(19,map.getZoom()+2))
+    }else send('pick',{id:p.id})
+  }
   out.append(b)
  }
  layer.root.replaceChildren(out)
@@ -123,7 +130,7 @@ function frame(data,minZoom=0){
  }
  const bounds=new google.maps.LatLngBounds()
  data.forEach(p=>bounds.extend({lat:p.y,lng:p.x}))
- map.fitBounds(bounds,Math.min(55,Math.floor(canvas.clientHeight*.16)))
+ map.fitBounds(bounds,Math.min(58,Math.max(38,Math.floor(canvas.clientHeight*.16))))
  if(minZoom)google.maps.event.addListenerOnce(map,'idle',()=>{
     if(map.getZoom()<minZoom)map.setZoom(Math.min(19,minZoom))
  })
@@ -140,7 +147,7 @@ function show(){
  const item=rows.find(p=>p.id===selected)
  if(item){
    map.setCenter({lat:item.y,lng:item.x})
-   if(map.getZoom()<16)map.setZoom(16)
+   if(map.getZoom()<17)map.setZoom(17)
  }else frame(limits.length?limits:rows)
 }
 window.gm_authFailure=failure
