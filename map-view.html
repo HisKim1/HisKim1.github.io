@@ -17,6 +17,9 @@ body{font:15px system-ui,sans-serif}
 .point.group{height:39px;width:39px;box-shadow:0 0 0 5px #ffffff85,0 2px 7px #0006}
 .point.chosen,.point:focus-visible,.point:hover{outline:3px solid #182332;outline-offset:2px;z-index:10}
 .point.chosen{width:40px;height:40px}
+.anchor{position:absolute;height:1.4px;transform-origin:left;background:#274257a8;pointer-events:none}
+.point.stay{border:3px solid #f6c359;width:41px;height:41px}
+.point em{position:absolute;top:calc(100% + 5px);white-space:nowrap;color:#21272c;background:#fff;padding:4px 7px;box-shadow:0 2px 6px #0002;border-radius:6px;font:600 13px system-ui,sans-serif;max-width:188px;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -32,6 +35,45 @@ const icons=[
  'M3 6h14v6a7 7 0 0 1-14 0ZM17 8h2a3 3 0 0 1 0 6h-2M3 21h16'
 ]
 let receiver='',started=false,map,overlay,rows=[],selected=-1
+let mode='places',limits=[],stroke,route
+function drawStops(layer,proj){
+ const out=document.createDocumentFragment(),taken=[],w=canvas.clientWidth,h=canvas.clientHeight
+ const ordered=rows.slice().sort((a,b)=>(b.id===selected?2:b.kind===1?1:0)-(a.id===selected?2:a.kind===1?1:0))
+ for(const p of ordered){
+  const ll=new google.maps.LatLng(p.y,p.x)
+  const pos=proj.fromLatLngToDivPixel(ll),c=proj.fromLatLngToContainerPixel(ll)
+  if(c.x<0||c.y<0||c.x>w||c.y>h)continue
+  let dx=0,dy=0
+  for(let i=0;i<160;i++){
+   const r=Math.ceil(i/12)*43,a=i*Math.PI/6+Math.floor(i/12)*.27
+   const x=Math.round(r*Math.cos(a)),y=Math.round(r*Math.sin(a)),u=c.x+x,v=c.y+y
+   if(u<19||v<20||u>w-20||v>h-36||u>w-53&&v>h-135||taken.some(([j,k])=>Math.hypot(u-j,v-k)<42))continue
+   dx=x;dy=y;break
+  }
+  taken.push([c.x+dx,c.y+dy])
+  if(dx||dy){
+    const l=document.createElement('span')
+    l.className='anchor'
+    l.style.cssText='left:'+pos.x+'px;top:'+pos.y+'px;width:'+Math.hypot(dx,dy)+'px;transform:rotate('+Math.atan2(dy,dx)+'rad)'
+    out.prepend(l)
+  }
+  const b=document.createElement('button'),stay=mode==='hotel',chosen=p.id===selected
+  b.type='button'
+  b.className='point'+(stay?' stay':'')+(chosen?' chosen':'')
+  b.style.cssText='left:'+(pos.x+dx)+'px;top:'+(pos.y+dy)+'px;--color:'+(p.kind===1?palette[1]:stroke)
+  b.textContent=String(p.badge||p.id+1).slice(0,3)
+  b.title=b.textContent+' · '+p.n
+  b.setAttribute('aria-label',b.title)
+  if(stay||chosen){
+    const tag=document.createElement('em')
+    tag.textContent=p.n
+    b.append(tag)
+  }
+  b.onclick=()=>send('pick',{id:p.id})
+  out.append(b)
+ }
+ layer.root.replaceChildren(out)
+}
 function send(type,info={}){
  if(receiver)parent.postMessage({protocol,type,...info},receiver)
 }
@@ -42,6 +84,7 @@ function failure(){
 function drawPoints(layer){
  const proj=layer.getProjection()
  if(!proj||!layer.root)return
+ if(mode!=='places')return drawStops(layer,proj)
  const groups=[]
  const max=map.getZoom()>=19
  for(const p of rows){
@@ -87,12 +130,18 @@ function frame(data,minZoom=0){
 }
 function show(){
  if(!map)return
+ if(route){route.setMap(null);route=null}
+ if(mode==='route'&&rows.length>1){
+   route=new google.maps.Polyline({map,clickable:false,strokeOpacity:0,
+     path:rows.filter(p=>p.kind===0).map(p=>({lat:p.y,lng:p.x})),
+     icons:[{icon:{path:'M 0,-1 0,1',strokeColor:stroke,strokeOpacity:1,strokeWeight:3,scale:3},offset:'0',repeat:'13px'}]})
+ }
  overlay.draw()
  const item=rows.find(p=>p.id===selected)
  if(item){
    map.setCenter({lat:item.y,lng:item.x})
    if(map.getZoom()<16)map.setZoom(16)
- }else frame(rows)
+ }else frame(limits.length?limits:rows)
 }
 window.gm_authFailure=failure
 window.initMap=()=>{
@@ -122,6 +171,9 @@ window.addEventListener('message',e=>{
  if(!Array.isArray(d.rows)||d.rows.length>250)return
  receiver=e.origin
  rows=d.rows.filter(p=>Number.isInteger(p.id)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isInteger(p.kind)&&p.kind>=0&&p.kind<=2&&typeof p.n==='string')
+ mode=['route','hotel'].includes(d.mode)?d.mode:'places'
+ limits=mode!=='places'&&Array.isArray(d.bounds)?d.bounds.slice(0,250).filter(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)):[]
+ stroke=/^#[0-9a-f]{6}$/i.test(d.color)?d.color:palette[0]
  selected=d.selected
  if(started){show();return}
  if(typeof d.client!=='string'||!/^AIza[\w-]{35}$/.test(d.client))return failure()
