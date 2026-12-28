@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>장소 지도</title>
+<style>
+html,body,#canvas{height:100%;margin:0;overflow:hidden;background:#eef1f4}
+body{font:15px system-ui,sans-serif}
+#canvas{display:grid;place-items:center;color:#595960}
+#canvas.active{display:block}
+.point{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;line-height:1;color:#fff;cursor:pointer;width:32px;height:32px;border-radius:50%;background:var(--color);border:2px solid white;padding:0;box-shadow:0 2px 6px #0004;font:700 14px system-ui,sans-serif;touch-action:manipulation}
+.point:after{content:"";position:absolute;inset:-5px}
+.point svg{display:block;width:19px;height:19px;pointer-events:none}
+.point.group{height:39px;width:39px;box-shadow:0 0 0 5px #ffffff85,0 2px 7px #0006}
+.point.chosen,.point:focus-visible,.point:hover{outline:3px solid #182332;outline-offset:2px;z-index:10}
+.point.chosen{width:40px;height:40px}
+</style>
+</head>
+<body>
+<div id="canvas">지도를 불러오는 중…</div>
+<script>
+'use strict'
+const canvas=document.getElementById('canvas')
+const protocol='embedded-map-v1'
+const palette=['#0066cc','#c34329','#7741b7']
+const icons=[
+ 'M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ 'M5 3v5q0 3 3 3t3-3V3M8 3v18M18 21V3q-4 2-4 9h4',
+ 'M3 6h14v6a7 7 0 0 1-14 0ZM17 8h2a3 3 0 0 1 0 6h-2M3 21h16'
+]
+let receiver='',started=false,map,overlay,rows=[],selected=-1
+function send(type,info={}){
+ if(receiver)parent.postMessage({protocol,type,...info},receiver)
+}
+function failure(){
+ canvas.textContent='지도를 열 수 없습니다.'
+ send('error')
+}
+function drawPoints(layer){
+ const proj=layer.getProjection()
+ if(!proj||!layer.root)return
+ const groups=[]
+ const max=map.getZoom()>=19
+ for(const p of rows){
+   const pixel=proj.fromLatLngToDivPixel(new google.maps.LatLng(p.y,p.x))
+   const x=pixel.x,y=pixel.y
+   let g=!max&&p.id!==selected&&groups.find(a=>a.items[0].id!==selected&&Math.hypot(x-a.x,y-a.y)<43)
+   if(!g){g={x,y,items:[]};groups.push(g)}
+   g.items.push(p)
+ }
+ const out=document.createDocumentFragment()
+ for(const g of groups){
+   const points=g.items, p=points[0], cluster=points.length>1
+   const node=document.createElement('button')
+   node.type='button'
+   node.className='point'+(cluster?' group':'')+(p.id===selected?' chosen':'')
+   const same=points.every(a=>a.kind===p.kind)
+   node.style.cssText='left:'+Math.round(g.x)+'px;top:'+Math.round(g.y)+'px;--color:'+(same?palette[p.kind]:'#202126')
+   node.title=cluster?points.length+'곳 확대':p.n
+   node.setAttribute('aria-label',node.title)
+   if(cluster)node.textContent=points.length
+   else node.innerHTML='<svg viewBox="0 0 24 24" stroke="white" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="'+icons[p.kind]+'"/></svg>'
+   node.onclick=()=>{
+     if(!cluster){send('pick',{id:p.id});return}
+     frame(points,Math.max(1,map.getZoom()+1))
+   }
+   out.append(node)
+ }
+ layer.root.replaceChildren(out)
+}
+function frame(data,minZoom=0){
+ if(!map||!data.length)return
+ if(data.length===1){
+   map.setCenter({lat:data[0].y,lng:data[0].x})
+   map.setZoom(17)
+   return
+ }
+ const bounds=new google.maps.LatLngBounds()
+ data.forEach(p=>bounds.extend({lat:p.y,lng:p.x}))
+ map.fitBounds(bounds,Math.min(55,Math.floor(canvas.clientHeight*.16)))
+ if(minZoom)google.maps.event.addListenerOnce(map,'idle',()=>{
+    if(map.getZoom()<minZoom)map.setZoom(Math.min(19,minZoom))
+ })
+}
+function show(){
+ if(!map)return
+ overlay.draw()
+ const item=rows.find(p=>p.id===selected)
+ if(item){
+   map.setCenter({lat:item.y,lng:item.x})
+   if(map.getZoom()<16)map.setZoom(16)
+ }else frame(rows)
+}
+window.gm_authFailure=failure
+window.initMap=()=>{
+ try{
+  class PointsLayer extends google.maps.OverlayView{
+   onAdd(){
+    this.root=document.createElement('div')
+    this.root.style.cssText='position:absolute;top:0;left:0'
+    google.maps.OverlayView.preventMapHitsAndGesturesFrom(this.root)
+    this.getPanes().overlayMouseTarget.append(this.root)
+   }
+   draw(){drawPoints(this)}
+   onRemove(){this.root?.remove()}
+  }
+  canvas.textContent=''
+  canvas.className='active'
+  map=new google.maps.Map(canvas,{center:{lat:0,lng:0},zoom:3,maxZoom:20,streetViewControl:false,fullscreenControl:false,mapTypeControl:false,zoomControl:true,cameraControl:false,clickableIcons:false,gestureHandling:'cooperative'})
+  overlay=new PointsLayer()
+  overlay.setMap(map)
+  google.maps.event.addListenerOnce(map,'idle',()=>send('ready'))
+  show()
+ }catch{failure()}
+}
+window.addEventListener('message',e=>{
+ if(e.source!==parent||!/^https:\/\/[0-9]+-atari-embeds\.googleusercontent\.com$/.test(e.origin)||e.data?.protocol!==protocol)return
+ const d=e.data
+ if(!Array.isArray(d.rows)||d.rows.length>250)return
+ receiver=e.origin
+ rows=d.rows.filter(p=>Number.isInteger(p.id)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isInteger(p.kind)&&p.kind>=0&&p.kind<=2&&typeof p.n==='string')
+ selected=d.selected
+ if(started){show();return}
+ if(typeof d.client!=='string'||!/^AIza[\w-]{35}$/.test(d.client))return failure()
+ started=true
+ const sdk=document.createElement('script')
+ sdk.src='https://maps.googleapis.com/maps/api/js?loading=async&language=ko&callback=initMap&key='+encodeURIComponent(d.client)
+ sdk.onerror=failure
+ sdk.async=true
+ document.head.append(sdk)
+})
+if(parent===window)canvas.textContent='사이트의 지도 메뉴에서 열어 주세요.'
+</script>
+</body>
+</html>
